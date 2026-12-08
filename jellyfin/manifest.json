@@ -9,6 +9,14 @@
         "imageUrl": "https://raw.githubusercontent.com/kontell/jellyfin-plugin-comseg/main/logo.png",
         "versions": [
             {
+                "version": "12.0.0.8",
+                "changelog": "- Settings page: channel profiles show one at a time, chosen from a\n  list that also adds them, with arrows to reorder and a bin to\n  delete. The settings are grouped under headings, the rarely changed\n  ones in a folded Advanced section, and settings that do not apply\n  are hidden. Analysis height is a list, and the stalled recording\n  timeout is in minutes.\n- Check Comskip checks the settings as the page shows them, saved or\n  not.\n- Recordings in progress is a table that refreshes itself, and says\n  whether a recording's audio rows are published or in shadow.",
+                "targetAbi": "12.0.0.0",
+                "sourceUrl": "https://repository.kontell.workers.dev/jellyfin/comseg_12.0.0.8.zip",
+                "checksum": "50be25dd2c23e09bc4082ecfeb0d8700",
+                "timestamp": "2026-12-08T18:13:20Z"
+            },
+            {
                 "version": "12.0.0.7",
                 "changelog": "- Channel profiles: a new Playlist groups setting applies a profile to\n  every channel in a group of the M3U tuner's playlist (its\n  group-title; \"Sport;Sky Sports\" is in both groups), alongside the\n  channels it lists by name. A recording's groups are noted when it\n  starts, so recordings made before this update go by name alone.",
                 "targetAbi": "12.0.0.0",
