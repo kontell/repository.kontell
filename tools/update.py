@@ -23,6 +23,9 @@ placed in ``dev/omega/``, ``dev/piers/`` and ``dev/kodi23/``, which
 those dev directories on the run. Drafts go to neither tree. Jellyfin plugins
 stay on the release tree only.
 
+An add-on with ``dev_includes_releases`` takes its highest version of either
+maturity in the dev tree, for an add-on whose current builds live only there.
+
 A bumped repository add-on (``addon.xml``, ``repositories/*/addon.xml``) counts
 as a change until its zip is staged in every channel, so the workflow
 regenerates for it even when no release moved.
@@ -107,18 +110,34 @@ def gh_json(*args):
     return json.loads(proc.stdout or "[]")
 
 
-def filter_releases(rows, *, prerelease):
-    """Newest-first. Drafts are dropped. ``prerelease`` selects which maturity remains."""
-    if prerelease:
-        kept = [r for r in rows if r.get("isPrerelease") and not r.get("isDraft")]
-    else:
-        kept = [r for r in rows if not r.get("isDraft") and not r.get("isPrerelease")]
+def filter_releases(rows, *, prerelease, include_releases=False):
+    """Newest-first. Drafts are dropped. ``prerelease`` selects which maturity remains.
+
+    ``include_releases`` keeps full releases beside the pre-releases, and orders
+    by version instead of date: from both maturities the highest wins, which is
+    what Kodi would update to, even when a hotfix release was published after a
+    higher pre-release. A tag that names no version sorts after those that do.
+    """
+    def wanted(row):
+        if row.get("isDraft"):
+            return False
+        if row.get("isPrerelease"):
+            return prerelease
+        return not prerelease or include_releases
+
+    kept = [r for r in rows if wanted(r)]
     kept.sort(key=lambda r: r.get("publishedAt") or "", reverse=True)
+    if prerelease and include_releases:
+        def by_version(row):
+            version = parse_tag(row["tagName"])
+            return (version is not None, version_key(version) if version else ())
+
+        kept.sort(key=by_version, reverse=True)
     return kept
 
 
-def published_releases(repo, limit=30, *, prerelease=False):
-    """Newest-first releases of one maturity. Drafts are never returned."""
+def published_releases(repo, limit=30, *, prerelease=False, include_releases=False):
+    """Newest-first releases of one maturity, or both. Drafts are never returned."""
     rows = gh_json(
         "release",
         "list",
@@ -129,7 +148,7 @@ def published_releases(repo, limit=30, *, prerelease=False):
         "--json",
         "tagName,isDraft,isPrerelease,publishedAt",
     )
-    return filter_releases(rows, prerelease=prerelease)
+    return filter_releases(rows, prerelease=prerelease, include_releases=include_releases)
 
 
 def release_assets(repo, tag):
@@ -420,17 +439,42 @@ def clear_unselected_dev(pages, addon_id, placements, dry_run):
 # per-model resolution
 
 
-def addon_channels(addon):
+def addon_channels(addon, prefix=""):
     """The channels an add-on is served in: ``channels`` in addons.toml, or all.
 
+    In the dev tree a shared add-on's ``dev_channels``, where given, replaces
+    ``channels``, so the two trees can serve an add-on to different Kodi versions.
     A channel left out keeps whatever its stable tree already has and loses its
     dev directory, as a channel without a pre-release does.
     """
-    channels = tuple(addon.get("channels", CHANNELS))
+    key = "dev_channels" if prefix == "dev" and "dev_channels" in addon else "channels"
+    channels = tuple(addon.get(key, CHANNELS))
     unknown = set(channels) - set(CHANNELS)
     if unknown:
-        raise Problem(f"{addon['id']}: unknown channels {sorted(unknown)}")
+        raise Problem(f"{addon['id']}: unknown {key} {sorted(unknown)}")
     return channels
+
+
+def dev_includes_releases(addon, prerelease):
+    """Whether this pass takes full releases as well: the dev pass of an add-on
+    with ``dev_includes_releases``."""
+    return bool(prerelease and addon.get("dev_includes_releases", False))
+
+
+# The models that read each per-tree key. Another model would ignore it, and an
+# ignored key is a wrong repository nobody is told about.
+KEY_MODELS = {
+    "dev_channels": ("shared",),
+    "dev_includes_releases": ("shared", "variant"),
+}
+
+
+def check_keys(addon):
+    for key, models in KEY_MODELS.items():
+        if key in addon and addon["model"] not in models:
+            raise Problem(
+                f"{addon['id']}: {key} is only supported for {' and '.join(models)} add-ons"
+            )
 
 
 def required_platforms(addon, channel):
@@ -507,14 +551,18 @@ def prune_platforms(pages, addon_id, placements, dry_run):
 
 def resolve_shared(addon, work, from_dir, pages, *, prefix="", prerelease=False):
     addon_id = addon["id"]
-    channels = addon_channels(addon)
+    channels = addon_channels(addon, prefix)
     if from_dir:
         zips = sorted(Path(from_dir).glob(f"{addon_id}-*.zip"))
         if not zips:
             raise Problem(f"no {addon_id}-*.zip in {from_dir}")
         src = zips[-1]
     else:
-        releases = published_releases(addon["repo"], prerelease=prerelease)
+        releases = published_releases(
+            addon["repo"],
+            prerelease=prerelease,
+            include_releases=dev_includes_releases(addon, prerelease),
+        )
         chosen, chosen_assets = None, []
         for release in releases:
             assets = release_assets(addon["repo"], release["tagName"])
@@ -867,7 +915,12 @@ def resolve_variant(addon, work, from_dir, pages, *, prefix="", prerelease=False
 
     # Three branches release into one list, so look further back than the other
     # models do: a quiet branch's newest release must still be in the window.
-    releases = published_releases(addon["repo"], limit=100, prerelease=prerelease)
+    releases = published_releases(
+        addon["repo"],
+        limit=100,
+        prerelease=prerelease,
+        include_releases=dev_includes_releases(addon, prerelease),
+    )
     newest = newest_by_variant(addon, ranges, releases)
     kind = "pre-release" if prerelease else "release"
     # A channel's own build decides: an older branch alone is no reason to serve.
@@ -1017,6 +1070,7 @@ def reconcile_kodi(addon, work, pages, dry_run, from_dir=None):
     resolver = RESOLVERS.get(addon["model"])
     if resolver is None:
         raise Problem(f"unknown model {addon['model']!r}")
+    check_keys(addon)
     changed = []
     pending = None
     try:

@@ -27,6 +27,14 @@
 # (omega, piers, kodi23). Default: all of them. A channel left out keeps what its
 # stable tree has and loses its dev directory.
 #
+# dev_channels = the channels a shared add-on is served in by the dev tree, where
+# they differ from `channels`.
+#
+# dev_includes_releases = true makes the dev tree take full releases as well as
+# pre-releases, the highest version of either winning (shared and variant only).
+# For an add-on whose current builds live only in the dev repository, because
+# the official Kodi repository carries them and the stable one no longer does.
+#
 # platforms = the full set a binary release must produce: a list for every
 # channel, or a table of lists by channel. update.py refuses to place a partial
 # set: a half-published release leaves some platforms on an older build while
@@ -49,18 +57,24 @@ model = "variant"
 variants.sql = { below = "0.90" }
 variants.api = { from = "0.90", below = "0.95" }
 variants.master = { from = "0.95" }
-# master (0.96.0 and up) is the one build for Piers and Kodi 23; api is retired.
-# Piers lists sql beside it, so Kodi's Versions button can go back to it: a library
-# the SQL build wrote can only be cleaned from the SQL build.
-# The first full release of master reaches every Piers user on this channel by
-# auto-update. Until there is one, Piers serves sql alone.
-stable = { omega = "sql", piers = ["master", "sql"], kodi23 = "master" }
+# master (1.0 and up) is in the official Kodi repository, so the stable
+# repository serves sql alone and master moves to the dev repository, releases
+# included. Kodi 23 gets nothing from the stable repository. api is retired.
+# Dev Piers lists sql beside master, so Kodi's Versions button can go back to it:
+# a library the SQL build wrote can only be cleaned from the SQL build.
+stable = { omega = "sql", piers = "sql" }
 dev = { piers = ["master", "sql"], kodi23 = "master" }
+dev_includes_releases = true
 
 [[addon]]
+# In the official repository for Piers but not for Omega, so the stable
+# repository keeps Omega and the dev repository serves Piers and Kodi 23.
 id = "script.kofin.lyrics"
 repo = "kontell/script.kofin.lyrics"
 model = "shared"
+channels = ["omega"]
+dev_channels = ["piers", "kodi23"]
+dev_includes_releases = true
 
 [[addon]]
 id = "script.music.restore"

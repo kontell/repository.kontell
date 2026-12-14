@@ -626,6 +626,124 @@ class PrereleaseTreeTest(unittest.TestCase):
                 ],
             )
 
+    def test_dev_includes_releases_serves_kofin_master_from_dev_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pages = root / "pages"
+            kofin = "plugin.video.kofin"
+            addon = dict(
+                KOFIN,
+                stable={"omega": "sql", "piers": "sql"},
+                dev={"piers": ["master", "sql"], "kodi23": "master"},
+                dev_includes_releases=True,
+            )
+            zips = {
+                tag: kodi_zip(root / "z" / f"{kofin}-{tag[1:]}.zip", kofin, tag[1:])
+                for tag in ("v0.29.3", "v0.96.4", "v1.0.2", "v1.0.3", "v1.1.0")
+            }
+            releases = [
+                release("v1.0.2", False, 20),
+                release("v0.96.4", True, 16),
+                release("v0.29.3", False, 15),
+            ]
+            fake_github(releases, zips)
+
+            def served():
+                return sorted(str(p.relative_to(pages)) for p in pages.rglob("*.zip"))
+
+            changed, pending = update.reconcile_kodi(addon, root / "w1", pages, False)
+            self.assertIsNone(pending)
+            self.assertEqual(
+                served(),
+                [
+                    f"dev/kodi23/{kofin}/{kofin}-1.0.2.zip",
+                    f"dev/piers/{kofin}/{kofin}-0.29.3.zip",
+                    f"dev/piers/{kofin}/{kofin}-1.0.2.zip",
+                    f"omega/{kofin}/{kofin}-0.29.3.zip",
+                    f"piers/{kofin}/{kofin}-0.29.3.zip",
+                ],
+            )
+            changed, _ = update.reconcile_kodi(addon, root / "w2", pages, False)
+            self.assertEqual(changed, [])
+
+            # A higher pre-release replaces the release in dev; a hotfix release
+            # published after it is lower, so it does not.
+            releases.insert(0, release("v1.1.0", True, 21))
+            releases.insert(0, release("v1.0.3", False, 22))
+            update.reconcile_kodi(addon, root / "w3", pages, False)
+            self.assertEqual(
+                [p.name for p in (pages / "dev" / "kodi23" / kofin).glob("*.zip")],
+                [f"{kofin}-1.1.0.zip"],
+            )
+            self.assertFalse((pages / "kodi23").exists())
+            self.assertEqual(
+                [p.name for p in (pages / "piers" / kofin).glob("*.zip")],
+                [f"{kofin}-0.29.3.zip"],
+            )
+
+    def test_dev_channels_and_releases_for_a_shared_addon(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pages = root / "pages"
+            lyrics = "script.kofin.lyrics"
+            zips = {
+                tag: kodi_zip(root / "z" / f"{lyrics}-{tag[1:]}.zip", lyrics, tag[1:])
+                for tag in ("v0.3.3", "v0.3.4", "v0.4.0")
+            }
+            releases = [release("v0.3.3", False, 10)]
+            fake_github(releases, zips)
+            addon = {
+                "id": lyrics,
+                "repo": "kontell/script.kofin.lyrics",
+                "model": "shared",
+                "channels": ["omega"],
+                "dev_channels": ["piers", "kodi23"],
+                "dev_includes_releases": True,
+            }
+
+            def served():
+                return sorted(str(p.relative_to(pages)) for p in pages.rglob("*.zip"))
+
+            update.reconcile_kodi(addon, root / "w1", pages, False)
+            self.assertEqual(
+                served(),
+                [
+                    f"dev/kodi23/{lyrics}/{lyrics}-0.3.3.zip",
+                    f"dev/piers/{lyrics}/{lyrics}-0.3.3.zip",
+                    f"omega/{lyrics}/{lyrics}-0.3.3.zip",
+                ],
+            )
+
+            releases.insert(0, release("v0.4.0", True, 11))
+            releases.insert(0, release("v0.3.4", False, 12))
+            update.reconcile_kodi(addon, root / "w2", pages, False)
+            self.assertEqual(
+                served(),
+                [
+                    f"dev/kodi23/{lyrics}/{lyrics}-0.4.0.zip",
+                    f"dev/piers/{lyrics}/{lyrics}-0.4.0.zip",
+                    f"omega/{lyrics}/{lyrics}-0.3.4.zip",
+                ],
+            )
+
+    def test_per_tree_keys_are_refused_where_ignored(self):
+        base = {"id": "bin.addon", "repo": "kontell/bin.addon", "model": "binary"}
+        for key, value in (("dev_channels", ["piers"]), ("dev_includes_releases", True)):
+            with self.assertRaisesRegex(update.Problem, f"{key} is only supported"):
+                update.reconcile_kodi({**base, key: value}, Path("unused"), Path("unused"), True)
+        with self.assertRaisesRegex(update.Problem, "dev_channels is only supported"):
+            update.check_keys({**KOFIN, "dev_channels": ["piers"]})
+
+    def test_the_manifest_loads(self):
+        import tomllib
+
+        manifest = tomllib.loads((ROOT / "addons.toml").read_text(encoding="utf-8"))
+        for addon in manifest["addon"]:
+            if addon["model"] != "jellyfin":
+                update.check_keys(addon)
+                update.addon_channels(addon)
+                update.addon_channels(addon, "dev")
+
     def test_channel_lists_match_the_repository_addons(self):
         self.assertEqual(tuple(update.channel_ceilings("")), update.CHANNELS)
         self.assertEqual(tuple(update.channel_ceilings("dev")), update.CHANNELS)
@@ -670,14 +788,14 @@ class PrereleaseTreeTest(unittest.TestCase):
             self.assertIn("fixture.addon-2.0.0.zip", dev_xml)
             self.assertNotIn("fixture.addon-1.0.0.zip", dev_xml)
             self.assertIn("repository.kontell.dev", dev_xml)
-            with zipfile.ZipFile(pages / "repository.kontell.dev-1.0.1.zip") as archive:
+            with zipfile.ZipFile(pages / "repository.kontell.dev-1.0.2.zip") as archive:
                 xml = archive.read("repository.kontell.dev/addon.xml").decode("utf-8")
             self.assertIn("dev/piers/addons.xml", xml)
             self.assertIn("dev/omega/addons.xml", xml)
             self.assertIn("dev/kodi23/addons.xml", xml)
             self.assertTrue((pages / "dev" / "omega" / "addons.xml.md5").is_file())
             self.assertIn(
-                "repository.kontell.dev-1.0.1.zip",
+                "repository.kontell.dev-1.0.2.zip",
                 (pages / "index.html").read_text(encoding="utf-8"),
             )
 

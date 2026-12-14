@@ -21,7 +21,9 @@ Two things are worth knowing:
 - **A draft publishes nothing.** A release is placed in `omega/`, `piers/` and
   `kodi23/`. A pre-release is placed in `dev/omega/`, `dev/piers/` and
   `dev/kodi23/`, which `repository.kontell.dev` serves. Promoting a pre-release
-  moves it on the next publish.
+  moves it on the next publish, unless the add-on sets `dev_includes_releases`:
+  then the dev tree takes the highest version of either maturity, and a promoted
+  build stays there.
 
 ### Channels
 
@@ -68,6 +70,12 @@ for every Kodi version), `dual` (per-channel tags), `binary` (per-platform zips)
 `jellyfin`. Binary add-ons also list the platform set a release must produce
 in full before anything is placed — one list for every channel, or one per
 channel — and `channels` limits a shared, dual or binary add-on to some channels.
+A shared add-on's `dev_channels` gives the dev tree its own list.
+
+Kofin 1.x and Kofin Lyrics are in the official Kodi repository, which carries
+them for Piers. Both set `dev_includes_releases`, so their current builds are
+served from the dev repository only. The stable repository keeps what the
+official one lacks: Kofin's `sql` variant (0.29) and Lyrics on Omega.
 
 pvr.kofin is the binary add-on that uses both. Team Kodi develops and releases it
 in kodi-pvr, and the official repository ships every platform but Linux, so the

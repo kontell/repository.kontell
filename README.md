@@ -2,11 +2,10 @@
 
 Kodi addon repository for:
 
-- [Kofin](https://github.com/kontell/plugin.video.kofin) - Jellyfin client for movies, shows & music with seamless Kodi integration;
-- [Kofin Lyrics](https://github.com/kontell/script.kofin.lyrics) - Jellyfin lyrics via Kofin;
-- [Kofin PVR](https://github.com/kontell/pvr.kofin) - PVR client for Jellyfin Live TV;
+- [Kofin](https://github.com/kontell/plugin.video.kofin) - Jellyfin client for movies, shows & music with seamless Kodi integration (0.29, the legacy SQL build);
+- [Kofin Lyrics](https://github.com/kontell/script.kofin.lyrics) - Jellyfin lyrics via Kofin (Kodi 21 Omega);
+- [Kofin PVR](https://github.com/kontell/pvr.kofin) - PVR client for Jellyfin Live TV (Omega builds, and Linux builds of Piers);
 - [Kotome](https://github.com/kontell/plugin.audio.kotome) - Client for AudioBookShelf;
-- [InputStream.Tempo](https://github.com/kontell/inputstream.tempo) - Fork of inputstream.ffmpegdirect with playback speed adjustment;
 - [Contuary](https://github.com/kontell/skin.contuary) - Light mod of default Estuary skin with icons-only main menu;
 - [script.skin.contuary](https://github.com/kontell/script.skin.contuary/) - Helper script for skin.contuary to adjust the res (scales the UI for bigger screens);
 - [Restore Music Queue](https://github.com/kontell/script.music.restore) - A program add-on to restore music to previous play states;
@@ -32,9 +31,13 @@ Kodi addon repository for:
 
 The repository provides the correct build for your platform and Kodi version automatically. On Kodi 23, install version 1.0.3 or later of the repository; earlier versions list nothing there.
 
+Kofin 1.x, Kofin Lyrics and Kofin PVR (except on Linux) for Kodi 22 Piers are in the official Kodi add-on repository; install them from there.
+
 ### Development repository
 
-[repository.kontell.dev-1.0.1.zip](https://kontell.github.io/repository.kontell/repository.kontell.dev-1.0.1.zip). On Kodi 23, use 1.0.1 or later.
+[repository.kontell.dev-1.0.2.zip](https://kontell.github.io/repository.kontell/repository.kontell.dev-1.0.2.zip). On Kodi 23, use 1.0.1 or later.
+
+It serves pre-releases, and Kofin 1.x and Kofin Lyrics for Kodi 22 and later, releases included.
 
 ## Jellyfin server plugins
 
