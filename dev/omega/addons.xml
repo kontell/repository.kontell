@@ -2,7 +2,7 @@
 <addons>
 <addon id="repository.kontell.dev"
        name="Kontell Development Repository"
-       version="1.0.1"
+       version="1.0.2"
        provider-name="kontell">
   <requires>
     <import addon="xbmc.addon" version="12.0.0"/>
@@ -30,9 +30,9 @@
   </extension>
   <extension point="xbmc.addon.metadata">
     <summary>Kontell development builds</summary>
-    <description>Pre-release builds of Kofin and the other Kontell add-ons. Releases stay in the Kontell Repository.</description>
+    <description>Pre-release builds of the Kontell add-ons, and Kofin 1.x and Kofin Lyrics for Kodi 22 and later. The Kontell Repository keeps the releases of everything else.</description>
     <platform>all</platform>
-      <path>repository.kontell.dev/repository.kontell.dev-1.0.1.zip</path>
+      <path>repository.kontell.dev/repository.kontell.dev-1.0.2.zip</path>
   </extension>
 </addon>
 </addons>
